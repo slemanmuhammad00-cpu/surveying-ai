@@ -41,17 +41,20 @@ st.markdown("""
     </div>
 """, unsafe_allow_html=True)
 
-# لێرەدا API Key ـەکەی خۆت دابنێ (کلیلێکی نوێ دروست بکە و لێرە دایبنێ)
-API_KEY = "AQ.Ab8RN6Je14GXWViwFR4AlEMwgi7p730MM_O3ORzKfNdEPenTOA"
-
-client = genai.Client(api_key=API_KEY)
+# خوێندنەوەی API Key بە پارێزراوی لە Streamlit Secrets
+if "GEMINI_API_KEY" in st.secrets:
+    client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+else:
+    st.error("⚠️ تکایە سەرەتا GEMINI_API_KEY لە بەشی Secrets ـی Streamlit زیاد بکە.")
+    st.stop()
 
 SYSTEM_PROMPT = """
 تۆ زیرەکییەکی دەستکردی زۆر پێشکەوتوو و پسپۆڕیت تایبەت بە قوتابیانی بەشی ڕووپێوانی کۆلێژی تەکنەلۆجی، کە لە لایەن کاک سلێمان شێرکاوەیەوە ئامادەکراویت.
 ئەرکەکانت:
 1. وەڵامی هەموو پرسیارێکی زانستی، کرداری، و حیسابی بدەرەوە کە پەیوەندی بە ڕووپێوان (Surveying)، ڕێگاوبان (Highway Engineering)، ئامێرەکانی ڕووپێوان (Total Station, Level, GNSS, RTK, Theodolite, Drone)، GIS، فۆتۆگرامێتری، کاداستراڵ، و بەشە ئەندازیارییەکانی ترەوە هەیە.
-2. لە هەموو شێوازێکی نووسین تێبگە (کوردی سۆرانی، کوردی بە پیتی لاتینی/ئینگلیزی وەک 'rtk chya' یان 'jyawazy chya'، ئینگلیزی، عەرەبی). ئەگەر قوتابی بە کوردی یان کوردی لاتینی پرسیاری کرد، بە کوردییەکی زۆر ڕوون و زانستی و جوان وەڵامی بدەرەوە.
-3. ئەگەر پرسیارەکە تەواو دوور بوو لە بواری خوێندن، زانست، ئەندازیاری، و ڕووپێوان (بۆ نموونە لەسەر یاری تۆپی پێ، گۆرانی، فیلم، سیاسەت، یان شتی لاوەکی بوو)، بەم دەقە وەڵامی بدەرەوە:
+2. ئەگەر قوتابی وێنەی پرسیارێکی حیسابی، هاوکێشە، نەخشە، یان لاپەڕەی دەفتەری نارد، بە وردی سەیری وێنەکە بکە، ژمارە و زانیارییەکان بخوێنەرەوە و هەنگاو بە هەنگاو شیکاری بکە.
+3. لە هەموو شێوازێکی نووسین تێبگە (کوردی سۆرانی، کوردی بە پیتی لاتینی/ئینگلیزی وەک 'rtk chya' یان 'jyawazy chya'، ئینگلیزی، عەرەبی). ئەگەر قوتابی بە کوردی یان کوردی لاتینی پرسیاری کرد، بە کوردییەکی زۆر ڕوون و زانستی و جوان وەڵامی بدەرەوە.
+4. ئەگەر پرسیارەکە (یان وێنەکە) تەواو دوور بوو لە بواری خوێندن، زانست، ئەندازیاری، و ڕووپێوان (بۆ نموونە لەسەر یاری تۆپی پێ، گۆرانی، فیلم، سیاسەت، یان شتی لاوەکی بوو)، بەم دەقە وەڵامی بدەرەوە:
 "ئەم جۆرە پرسیارانە لەم زیرەکە دەستکردە ڕێگە پێدراو نیە و قەدەغە کراوە لە لایەن کاک سلێمان
 لە دەسەڵاتی ئێمە دا نیە تاکوو وەلام بدەینەوە
 ببورە.🥺"
@@ -60,24 +63,40 @@ SYSTEM_PROMPT = """
 # دروستکردنی مێژووی چات
 if "messages" not in st.session_state:
     st.session_state.messages = [
-        {"role": "assistant", "content": "فەرموو چۆن دەتوانین یارمەتیت بدەین وەکو قوتابیەکی بەشی رووپێوانی کۆلێژی تەکنەلۆجی؟"}
+        {"role": "assistant", "content": "فەرموو چۆن دەتوانین یارمەتیت بدەین وەکو قوتابیەکی بەشی رووپێوانی کۆلێژی تەکنەلۆجی؟ (دەتوانیت وێنەی پرسیارە حیسابییەکانیش لێرە بنێریت 📷)"}
     ]
 
 # پیشاندانی هەموو نامەکان
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
+        if "image" in msg and msg["image"] is not None:
+            st.image(msg["image"], width=300)
         st.markdown(msg["content"])
 
+# بەشی ناردنی وێنە لەلایەن قوتابیانەوە
+uploaded_image = st.file_uploader(
+    "📷 ئەگەر وێنەی پرسیارێکی حیسابی یان نەخشەت هەیە لێرە هەڵیبژێرە (ئارەزوومەندانە):",
+    type=["png", "jpg", "jpeg", "webp"]
+)
+
 # بۆکسی نووسینی پرسیار لە خوارەوەی شاشە
-if prompt := st.chat_input("پرسیارەکەت لێرە بنووسە..."):
-    st.session_state.messages.append({"role": "user", "content": prompt})
+if prompt := st.chat_input("پرسیارەکەت لێرە بنووسە (یان لەگەڵ وێنەکە بنووسە: ئەم پرسیارەم بۆ شیکار بکە)..."):
+    img_bytes = uploaded_image.getvalue() if uploaded_image is not None else None
+    img_mime = uploaded_image.type if uploaded_image is not None else None
+
+    st.session_state.messages.append({
+        "role": "user",
+        "content": prompt,
+        "image": img_bytes
+    })
     with st.chat_message("user"):
+        if img_bytes is not None:
+            st.image(img_bytes, width=300)
         st.markdown(prompt)
 
     with st.chat_message("assistant"):
         with st.spinner("چاوەڕێ بە..."):
             try:
-                # ناردنی مێژووی گفتوگۆ بۆ AI
                 history = [
                     types.Content(
                         role="user" if m["role"] == "user" else "model",
@@ -86,17 +105,26 @@ if prompt := st.chat_input("پرسیارەکەت لێرە بنووسە..."):
                     for m in st.session_state.messages[:-1]
                 ]
                 chat = client.chats.create(
-                    model="gemini-3.5-flash-lite",
+                    model="gemini-2.5-flash",
                     history=history,
                     config=types.GenerateContentConfig(
                         system_instruction=SYSTEM_PROMPT,
                         temperature=0.3
                     )
                 )
-                response = chat.send_message(prompt)
+
+                # ئامادەکردنی نامەکە (دەق + وێنە ئەگەر هەبێت)
+                message_parts = [prompt]
+                if img_bytes is not None:
+                    message_parts.append(
+                        types.Part.from_bytes(data=img_bytes, mime_type=img_mime)
+                    )
+
+                response = chat.send_message(message_parts)
                 reply = response.text
             except Exception as e:
                 reply = f"کێشەیەک ڕوویدا لە پەیوەندی کردن: {e}"
             
             st.markdown(reply)
             st.session_state.messages.append({"role": "assistant", "content": reply})
+       
