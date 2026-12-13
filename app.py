@@ -42,7 +42,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # خوێندنەوەی API Key بە پارێزراوی لە Streamlit Secrets
-if "GEMINI_API_KEY" in st.secrets:
+if "AQ.Ab8RN6Je14GXWViwFR4AlEMwgi7p730MM_O3ORzKfNdEPenTOA" in st.secrets:
     client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 else:
     st.error("⚠️ تکایە سەرەتا GEMINI_API_KEY لە بەشی Secrets ـی Streamlit زیاد بکە.")
