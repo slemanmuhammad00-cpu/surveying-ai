@@ -1,3 +1,5 @@
+import subprocess, sys
+subprocess.check_call([sys.executable, "-m", "pip", "install", "google-genai"])
 import streamlit as st
 from google import genai
 from google.genai import types
