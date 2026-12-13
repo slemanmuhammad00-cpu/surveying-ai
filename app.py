@@ -1,5 +1,6 @@
 import subprocess, sys
-subprocess.check_call([sys.executable, "-m", "pip", "install", "google-genai"])
+subprocess.check_call([sys.executable, "-m", "pip", "install", "--target=/tmp/pkgs", "google-genai"])
+sys.path.insert(0, "/tmp/pkgs")
 import streamlit as st
 from google import genai
 from google.genai import types
