@@ -138,7 +138,7 @@ if prompt := st.chat_input("پرسیارەکەت لێرە بنووسە (یان �
                     for m in st.session_state.messages[:-1]
                 ]
                 chat = client.chats.create(
-                    model="gemini-2.5-flash",
+                    model="gemini-3.5-flash-lite",
                     history=history,
                     config=types.GenerateContentConfig(
                         system_instruction=SYSTEM_PROMPT,
