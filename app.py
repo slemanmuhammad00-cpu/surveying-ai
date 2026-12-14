@@ -48,7 +48,7 @@ st.markdown("""
 
 # پەیوەستکردنی API Key بە پارێزراوی لە ڕێگەی Streamlit Secrets
 if "GEMINI_API_KEY" in st.secrets:
-    client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+    client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"].strip())
 else:
     st.error("⚠️ تکایە سەرەتا GEMINI_API_KEY لە بەشی Secrets ـی Streamlit زیاد بکە (ئەو کلیلەی بە AIzaSy دەست پێدەکات).")
     st.stop()
