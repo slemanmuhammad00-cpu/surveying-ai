@@ -1,6 +1,11 @@
-import subprocess, sys
-subprocess.check_call([sys.executable, "-m", "pip", "install", "--target=/tmp/pkgs", "google-genai"])
-sys.path.insert(0, "/tmp/pkgs")
+import subprocess, sys, os
+
+# ١. تەنها یەک جار کتێبخانەکە دادەبەزێنێت بۆ ئەوەی بەرنامەکە بە ١ چرکە وەڵام بداتەوە
+if not os.path.exists("/tmp/pkgs/google/genai"):
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "--target=/tmp/pkgs", "google-genai"])
+if "/tmp/pkgs" not in sys.path:
+    sys.path.insert(0, "/tmp/pkgs")
+
 import streamlit as st
 from google import genai
 from google.genai import types
@@ -46,14 +51,18 @@ st.markdown("""
     </div>
 """, unsafe_allow_html=True)
 
-# پەیوەستکردنی API Key بە پارێزراوی لە ڕێگەی Streamlit Secrets
+# ٢. هێشتنەوەی پەیوەندی AI بە کراوەیی لە بیرگەی خێرادا (Cache)
+@st.cache_resource
+def get_client(api_key):
+    return genai.Client(api_key=api_key)
+
 if "GEMINI_API_KEY" in st.secrets:
-    client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"].strip())
+    client = get_client(st.secrets["GEMINI_API_KEY"].strip())
 else:
-    st.error("⚠️ تکایە سەرەتا GEMINI_API_KEY لە بەشی Secrets ـی Streamlit زیاد بکە (ئەو کلیلەی بە AIzaSy دەست پێدەکات).")
+    st.error("⚠️ تکایە سەرەتا GEMINI_API_KEY لە بەشی Secrets ـی Streamlit زیاد بکە.")
     st.stop()
 
-# ڕێنماییە زانستییە وردەکان بۆ زیرەکییە دەستکردەکە
+# ڕێنماییە زانستییە وردەکان بۆ بەشی ڕووپێوان
 SYSTEM_PROMPT = """
 تۆ زیرەکییەکی دەستکردی زۆر پێشکەوتوو، ورد، و پسپۆڕیت تایبەت بە قوتابیانی بەشی ڕووپێوانی کۆلێژی تەکنەلۆجی، کە لە لایەن کاک سلێمان شێرکاوەیەوە ئامادەکراویت.
 
@@ -67,7 +76,7 @@ SYSTEM_PROMPT = """
 ببورە.🥺"
 """
 
-# دروستکردنی مێژووی چات
+# دروستکردنی مێژووی گفتوگۆ
 if "messages" not in st.session_state:
     st.session_state.messages = [
         {
@@ -76,7 +85,7 @@ if "messages" not in st.session_state:
         }
     ]
 
-# بەشی ناردنی وێنە (گەلەری یان کامێرا) لە ناو بەشێکی ڕێک و پێکدا
+# بەشی ناردنی وێنە (گەلەری یان کامێرا)
 with st.expander("📷 ناردنی وێنەی پرسیار یان نەخشە (گەلەری / کامێرا) — کلیک بکە", expanded=False):
     tab_gallery, tab_camera = st.tabs(["🖼️ هەڵبژاردن لە گەلەری", "📸 گرتنی وێنە بە کامێرا"])
     
@@ -89,10 +98,9 @@ with st.expander("📷 ناردنی وێنەی پرسیار یان نەخشە (�
     with tab_camera:
         camera_img = st.camera_input("ڕاستەوخۆ وێنەی پرسیارەکە بگرە:", key="camera_uploader")
 
-    # دیاریکردنی کام وێنەیە هەڵبژێردراوە
     active_image = camera_img if camera_img is not None else gallery_img
     if active_image is not None:
-        st.success("✅ وێنەکە ئامادەیە! ئێستا لە بۆکسی خوارەوە بنووسە (بۆ نموونە: ئەم پرسیارەم بۆ شیکار بکە) و بینێرە.")
+        st.success("✅ وێنەکە ئامادەیە! ئێستا لە بۆکسی خوارەوە بنووسە (بۆ نموونە: شیکاری بکە) و بینێرە.")
 
 # پیشاندانی هەموو نامەکانی پێشوو
 for msg in st.session_state.messages:
@@ -101,7 +109,7 @@ for msg in st.session_state.messages:
             st.image(msg["image"], width=300)
         st.markdown(msg["content"])
 
-# دوگمەی پاککردنەوەی گفتوگۆ ئەگەر چاتەکە درێژ بووەوە
+# دوگمەی پاککردنەوەی گفتوگۆ
 if len(st.session_state.messages) > 1:
     if st.button("🗑️ پاککردنەوەی گفتوگۆ (دەستپێکردنەوەی نوێ)"):
         st.session_state.messages = [
@@ -128,35 +136,38 @@ if prompt := st.chat_input("پرسیارەکەت لێرە بنووسە (یان �
         st.markdown(prompt)
 
     with st.chat_message("assistant"):
-        with st.spinner("⏳ خەریکی شیکردنەوە و حیسابکردنە..."):
-            try:
-                history = [
-                    types.Content(
-                        role="user" if m["role"] == "user" else "model",
-                        parts=[types.Part.from_text(text=m["content"])]
-                    )
-                    for m in st.session_state.messages[:-1]
-                ]
-                chat = client.chats.create(
-                    model="gemini-3.5-flash-lite",
-                    history=history,
-                    config=types.GenerateContentConfig(
-                        system_instruction=SYSTEM_PROMPT,
-                        temperature=0.2
-                    )
+        try:
+            history = [
+                types.Content(
+                    role="user" if m["role"] == "user" else "model",
+                    parts=[types.Part.from_text(text=m["content"])]
+                )
+                for m in st.session_state.messages[:-1]
+            ]
+            chat = client.chats.create(
+                model="gemini-3.5-flash-lite",
+                history=history,
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_PROMPT,
+                    temperature=0.2
+                )
+            )
+
+            message_parts = [prompt]
+            if img_bytes is not None:
+                message_parts.append(
+                    types.Part.from_bytes(data=img_bytes, mime_type=img_mime)
                 )
 
-                # ناردنی دەق و وێنە بەیەکەوە بۆ مۆدێلەکە
-                message_parts = [prompt]
-                if img_bytes is not None:
-                    message_parts.append(
-                        types.Part.from_bytes(data=img_bytes, mime_type=img_mime)
-                    )
+            # ٣. نووسینی ڕاستەوخۆ وشە بە وشە بەبێ چاوەڕوانی
+            def stream_response():
+                for chunk in chat.send_message_stream(message_parts):
+                    if chunk.text:
+                        yield chunk.text
 
-                response = chat.send_message(message_parts)
-                reply = response.text
-            except Exception as e:
-                reply = f"کێشەیەک ڕوویدا لە پەیوەندی کردن: {e}"
-            
+            reply = st.write_stream(stream_response)
+        except Exception as e:
+            reply = f"کێشەیەک ڕوویدا لە پەیوەندی کردن: {e}"
             st.markdown(reply)
-            st.session_state.messages.append({"role": "assistant", "content": reply})
+        
+        st.session_state.messages.append({"role": "assistant", "content": reply})
